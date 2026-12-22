@@ -91,6 +91,7 @@ main .login-form-panel .password-field .password-toggle {
   color: var(--muted);
   box-shadow: none;
 }
+
 main .login-form-panel .password-field .password-toggle:hover {
   background: #e8f3f0;
   color: var(--teal);
