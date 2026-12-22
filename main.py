@@ -23,6 +23,8 @@ def main():
     app.setStyle("Fusion")
     app.setStyleSheet(app_stylesheet())
     initialize_language(app)
+    from ui_icons import install_icons
+    install_icons(app)
 
     window = LoginWindow()
     window.showMaximized()

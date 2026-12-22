@@ -150,6 +150,41 @@ def get_dashboard_sales_trend(days=30):
     ]
 
 
+def get_dashboard_recent_sales_days(days=30):
+    """Return net sales for the most recent dates with recorded sales."""
+    try:
+        days = int(days)
+    except (TypeError, ValueError) as error:
+        raise ValueError("Days must be a whole number.") from error
+    if not 1 <= days <= 366:
+        raise ValueError("Days must be between 1 and 366.")
+
+    conn = get_connection()
+    try:
+        rows = conn.execute("""
+            WITH recent AS (
+                SELECT date(sale_datetime) AS day, SUM(total_amount) AS gross
+                FROM sales
+                WHERE date(sale_datetime) <= date('now')
+                GROUP BY date(sale_datetime)
+                ORDER BY day DESC
+                LIMIT ?
+            ), refunds AS (
+                SELECT date(return_datetime) AS day, SUM(total_amount) AS amount
+                FROM returns
+                GROUP BY date(return_datetime)
+            )
+            SELECT recent.day,
+                   ROUND(recent.gross - COALESCE(refunds.amount, 0), 2) AS net_sales
+            FROM recent
+            LEFT JOIN refunds ON refunds.day = recent.day
+            ORDER BY recent.day
+        """, (days,)).fetchall()
+        return [{"date": row["day"], "net_sales": float(row["net_sales"])} for row in rows]
+    finally:
+        conn.close()
+
+
 
 def refresh_expiring_soon_discounts():
     conn = get_connection("Automatic expiry discount review")

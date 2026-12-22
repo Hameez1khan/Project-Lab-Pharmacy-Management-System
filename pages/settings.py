@@ -6,6 +6,7 @@ from database.db import change_user_password, get_connection, get_password_manag
 from i18n import T, TF
 
 from pathlib import Path
+from ui_icons import icon
 from PyQt6.QtGui import QIcon
 from PyQt6.QtCore import Qt
 from ui_theme import (
@@ -260,7 +261,7 @@ class SettingsPage(QWidget):
 
         toggle_btn = QPushButton()
         toggle_btn.setFixedSize(36, 36)
-        toggle_btn.setIcon(QIcon(str(SHOW_PASSWORD_ICON)))
+        toggle_btn.setIcon(icon("eye"))
         toggle_btn.setIconSize(toggle_btn.size() * 0.45)
         toggle_btn.setStyleSheet(f"""
             QPushButton {{
@@ -292,7 +293,7 @@ class SettingsPage(QWidget):
     def toggle_password(self, field, button):
         if field.echoMode() == QLineEdit.EchoMode.Password:
             field.setEchoMode(QLineEdit.EchoMode.Normal)
-            button.setIcon(QIcon(str(HIDE_PASSWORD_ICON)))
+            button.setIcon(icon("eye-off"))
         else:
             field.setEchoMode(QLineEdit.EchoMode.Password)
             button.setIcon(QIcon(str(SHOW_PASSWORD_ICON)))

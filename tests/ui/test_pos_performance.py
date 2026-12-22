@@ -10,7 +10,6 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt6.QtWidgets import QApplication, QDialog
 
 from database.db import get_connection, initialize_database
-from database.performance import get_performance_statistics
 from pages.pos import POSPage, build_receipt_summary
 
 
@@ -47,7 +46,7 @@ class POSPerformanceRegressionTests(unittest.TestCase):
             os.environ["KHALIS_DAWA_DB_PATH"] = self.previous_path
         self.temp_dir.cleanup()
 
-    def test_successful_checkout_records_required_phases(self):
+    def test_successful_checkout_without_performance_tracking(self):
         page = POSPage({"id": 1, "username": "admin", "role": "admin"})
         page.cart = {
             self.product_id: {
@@ -70,15 +69,6 @@ class POSPerformanceRegressionTests(unittest.TestCase):
         ):
             page.checkout()
 
-        statistics = get_performance_statistics(30)
-        phases = {row["phase"] for row in statistics["phases"]
-                  if row["operation"] == "checkout"}
-        self.assertTrue({
-            "cart_availability", "fefo_allocation", "payment_selection",
-            "transaction", "inventory_deduction", "receipt_summary",
-            "total_system_checkout",
-        }.issubset(phases))
-        self.assertEqual(statistics["successful"], 1)
         self.assertEqual(page.cart, {})
         with closing(get_connection()) as connection:
             stock = connection.execute(

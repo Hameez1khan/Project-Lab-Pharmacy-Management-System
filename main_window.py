@@ -1,6 +1,7 @@
 import sys
 
 from PyQt6.QtCore import QSize, Qt
+from ui_icons import icon as lucide_icon, NAV_ICONS
 from PyQt6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -11,6 +12,7 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QStackedWidget,
     QStyle,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -19,7 +21,6 @@ from i18n import LANGUAGES, T, format_current_date, is_rtl, language_name, set_l
 from pages.audit_logs import AuditLogsPage
 from pages.batch_management import BatchManagementPage
 from pages.dashboard import DashboardPage
-from pages.performance import PerformancePage
 from pages.pos import POSPage
 from pages.prescriptions import PrescriptionsPage
 from pages.product import ProductPage
@@ -111,11 +112,12 @@ class MainWindow(QWidget):
 
         brand = QHBoxLayout()
         brand.setSpacing(10)
-        mark = QLabel("+")
+        mark = QToolButton()
         mark.setFixedSize(34, 34)
-        mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        mark.setIcon(lucide_icon("plus-bold", "#ffffff"))
+        mark.setIconSize(QSize(18, 18))
         mark.setStyleSheet(
-            f"background:{PRIMARY}; color:white; border-radius:8px; font-size:22px; font-weight:800;"
+            f"QToolButton {{ background:{PRIMARY}; border:none; border-radius:8px; padding:0; }}"
         )
         brand_text = QVBoxLayout()
         brand_text.setSpacing(0)
@@ -150,7 +152,6 @@ class MainWindow(QWidget):
         ]
         if self.current_role == "admin":
             insights.extend([
-                ("POS Performance", QStyle.StandardPixmap.SP_BrowserReload, self.show_performance),
                 ("Settings", QStyle.StandardPixmap.SP_FileDialogDetailedView, self.show_settings),
             ])
 
@@ -168,8 +169,9 @@ class MainWindow(QWidget):
 
         layout.addStretch()
         help_card = QFrame()
+        help_card.setObjectName("sidebarHelpCard")
         help_card.setStyleSheet(
-            f"QFrame {{ background:{PRIMARY_SOFT}; border:1px solid #cfe2d9; border-radius:8px; }}"
+            f"QFrame#sidebarHelpCard {{ background:{PRIMARY_SOFT}; border:1px solid #cfe2d9; border-radius:8px; }}"
         )
         help_layout = QVBoxLayout(help_card)
         help_layout.setContentsMargins(12, 10, 12, 10)
@@ -194,7 +196,7 @@ class MainWindow(QWidget):
         button = QPushButton(T(text))
         button.setFixedHeight(40)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setIcon(self.style().standardIcon(standard_icon))
+        button.setIcon(lucide_icon(NAV_ICONS[text], DANGER if danger else PRIMARY))
         button.setIconSize(QSize(16, 16))
         button.setProperty("danger", danger)
         button.setStyleSheet(self.sidebar_button_style(False, danger))
@@ -233,10 +235,13 @@ class MainWindow(QWidget):
         layout.setSpacing(12)
 
         context = QVBoxLayout()
-        context.setSpacing(0)
+        context.setSpacing(2)
+        context.setAlignment(Qt.AlignmentFlag.AlignVCenter)
         self.header_page_label = QLabel(T("Dashboard"))
+        self.header_page_label.setFixedHeight(19)
         self.header_page_label.setStyleSheet(f"color:{TEXT}; font-size:13px; font-weight:700;")
         date_label = QLabel(format_current_date())
+        date_label.setFixedHeight(16)
         date_label.setStyleSheet(f"color:{TEXT_MUTED}; font-size:10px;")
         context.addWidget(self.header_page_label)
         context.addWidget(date_label)
@@ -252,8 +257,9 @@ class MainWindow(QWidget):
         layout.addWidget(language_combo)
 
         identity = QFrame()
+        identity.setObjectName("headerIdentity")
         identity.setStyleSheet(
-            f"QFrame {{ background:{SURFACE_SOFT}; border:1px solid {BORDER}; border-radius:8px; }}"
+            f"QFrame#headerIdentity {{ background:transparent; border:none; }}"
         )
         identity_layout = QHBoxLayout(identity)
         identity_layout.setContentsMargins(9, 5, 11, 5)
@@ -265,11 +271,15 @@ class MainWindow(QWidget):
             f"background:{PRIMARY}; color:white; border-radius:14px; font-size:11px; font-weight:800;"
         )
         labels = QVBoxLayout()
-        labels.setSpacing(0)
+        labels.setContentsMargins(0, 0, 0, 0)
+        labels.setSpacing(2)
+        labels.setAlignment(Qt.AlignmentFlag.AlignVCenter)
         username = QLabel(self.current_user.get("username", "").strip() or T("User"))
-        username.setStyleSheet(f"color:{TEXT}; font-size:11px; font-weight:700;")
+        username.setFixedHeight(19)
+        username.setStyleSheet(f"color:{TEXT}; font-size:13px; font-weight:700; background:transparent; border:none;")
         role = QLabel(T("Admin" if self.current_role == "admin" else "Pharmacist"))
-        role.setStyleSheet(f"color:{TEXT_MUTED}; font-size:9px;")
+        role.setFixedHeight(16)
+        role.setStyleSheet(f"color:{TEXT_MUTED}; font-size:10px; background:transparent; border:none;")
         labels.addWidget(username)
         labels.addWidget(role)
         identity_layout.addWidget(avatar)
@@ -298,7 +308,6 @@ class MainWindow(QWidget):
             "Purchasing": T("Purchasing"),
             "Reports": T("Reports"),
             "Audit Logs": T("Audit Logs"),
-            "POS Performance": T("POS Performance"),
             "Settings": T("Settings"),
         }
         self.header_page_label.setText(translated_pages.get(active_name, active_name))
@@ -336,11 +345,6 @@ class MainWindow(QWidget):
         if self.current_role == "admin":
             page = self._page("purchasing", lambda: PurchasingPage(current_user=self.current_user))
             self._show("Purchasing", page, page.refresh)
-
-    def show_performance(self):
-        if self.current_role == "admin":
-            page = self._page("performance", lambda: PerformancePage(current_user=self.current_user))
-            self._show("POS Performance", page, page.refresh)
 
     def show_pos(self):
         page = self._page("pos", lambda: POSPage(current_user=self.current_user))

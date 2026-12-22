@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from contextlib import closing
 
 from database.db import (
@@ -7,6 +7,7 @@ from database.db import (
     create_sale,
     get_connection,
     get_dashboard_sales_trend,
+    get_dashboard_recent_sales_days,
     get_batch_row_count,
     get_batch_rows,
     get_product_row_count,
@@ -148,3 +149,17 @@ class DatabaseBehaviorTests(DatabaseTestCase):
         self.assertEqual(len(trend), 7)
         self.assertEqual(trend[-1]["net_sales"], 200)
         self.assertTrue(all(point["net_sales"] == 0 for point in trend[:-1]))
+
+    def test_dashboard_recent_sales_days_omits_inactive_dates(self):
+        product = self.add_product(price=100)
+        self.add_batch(product, "RECENT", 10)
+        create_sale([{"product_id": product, "quantity": 2}], "Cash")
+        older_date = (datetime.now() - timedelta(days=15)).strftime("%Y-%m-%d %H:%M")
+        with closing(get_connection()) as conn, conn:
+            conn.execute("UPDATE sales SET sale_datetime=?", (older_date,))
+        create_sale([{"product_id": product, "quantity": 3}], "Cash")
+
+        trend = get_dashboard_recent_sales_days(30)
+        self.assertEqual(len(trend), 2)
+        self.assertEqual(trend[0], {"date": older_date[:10], "net_sales": 200.0})
+        self.assertEqual(trend[1]["net_sales"], 300.0)

@@ -452,7 +452,7 @@ class BatchManagementPage(QWidget):
         layout.setVerticalSpacing(0)
 
         stretches = [3, 2, 2, 2, 2, 2, 2, 2, 0]
-        actions_width = 138  # Edit + spacing + Delete
+        actions_width = 160  # Edit + spacing + Delete
 
         for index, widget in enumerate(widgets):
             if index == len(widgets) - 1:
@@ -648,15 +648,15 @@ class BatchManagementPage(QWidget):
         actions.setStyleSheet("background: transparent; border: none;")
         actions_layout = QHBoxLayout()
         actions_layout.setContentsMargins(0, 0, 0, 0)
-        actions_layout.setSpacing(8)
+        actions_layout.setSpacing(4)
 
         edit_btn = QPushButton(T("Edit"))
-        edit_btn.setFixedSize(58, 32)
+        edit_btn.setFixedSize(66, 32)
         edit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         edit_btn.clicked.connect(lambda: self.open_edit_dialog(row_data))
 
         delete_btn = QPushButton(T("Delete"))
-        delete_btn.setFixedSize(72, 32)
+        delete_btn.setFixedSize(80, 32)
         delete_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         delete_btn.clicked.connect(lambda: self.delete_batch(row_data))
 

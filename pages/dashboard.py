@@ -15,18 +15,16 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 from i18n import T, format_date, format_money
+from ui_icons import icon as lucide_icon
 
 from database.db import (
     get_connection,
     get_dashboard_stats,
+    get_dashboard_recent_sales_days,
     get_expiring_soon,
     get_low_stock_products,
     get_recent_sales,
 )
-try:
-    from database.db import get_dashboard_sales_trend
-except ImportError:
-    get_dashboard_sales_trend = None
 from ui_theme import (
     BORDER,
     BORDER_SOFT,
@@ -39,6 +37,7 @@ from ui_theme import (
     PRIMARY_SOFT,
     SUCCESS,
     SUCCESS_BG,
+    SURFACE,
     SURFACE_SOFT,
     TEXT,
     TEXT_MUTED,
@@ -49,7 +48,8 @@ from ui_theme import (
     page_root_style,
     page_subtitle_style,
     page_title_style,
-    surface_card_style,
+    primary_button_style,
+    soft_button_style,
 )
 
 
@@ -80,7 +80,7 @@ class NetSalesChart(QWidget):
         values = [max(0.0, float(point[1] or 0)) for point in self.points]
         if not values or max(values) <= 0:
             painter.setPen(QColor("#68776f"))
-            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, T("No sales activity in the last 30 days"))
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, T("No recorded sales"))
             painter.end()
             return
 
@@ -140,13 +140,14 @@ class DashboardPage(QWidget):
         root_layout.setSpacing(0)
 
         scroll_area = QScrollArea()
+        scroll_area.setObjectName("dashboardScroll")
         scroll_area.setWidgetResizable(True)
         scroll_area.setFrameShape(QFrame.Shape.NoFrame)
         scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         scroll_area.setStyleSheet("""
-            QScrollArea {
-                background: transparent;
+            QScrollArea#dashboardScroll {
+                background: white;
                 border: none;
             }
 
@@ -181,6 +182,9 @@ class DashboardPage(QWidget):
         """)
 
         content = QWidget()
+        content.setObjectName("dashboardContent")
+        content.setStyleSheet(f"QWidget#dashboardContent {{ background:{SURFACE}; }}")
+        scroll_area.viewport().setStyleSheet(f"background:{SURFACE};")
         content.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         content.setMinimumWidth(0)
         main_layout = QVBoxLayout()
@@ -228,7 +232,8 @@ class DashboardPage(QWidget):
         for index, (label, destination) in enumerate(actions):
             button = QPushButton(T(label))
             button.setMinimumHeight(36)
-            button.setProperty("primary", index == 0)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setStyleSheet(primary_button_style() if index == 0 else soft_button_style())
             button.clicked.connect(
                 lambda _checked=False, key=destination: self.navigate_requested.emit(key)
             )
@@ -244,25 +249,25 @@ class DashboardPage(QWidget):
 
         if self.current_role == "admin":
             cards = [
-                ("Medicines", INFO, ICON_DIR / "Medicine.png", INFO_BG, 0, 0),
-                ("Sales", SUCCESS, "$", SUCCESS_BG, 0, 1),
-                ("Returned Items", "#7357a8", "R", "#f3effa", 0, 2),
-                ("Expiration Alert", WARNING, "!", WARNING_BG, 1, 0),
-                ("Low Stock", DANGER, "L", DANGER_BG, 1, 1),
-                ("Revenue", PRIMARY, "Ft", PRIMARY_SOFT, 1, 2),
+                ("Medicines", INFO, "pill", INFO_BG, 0, 0),
+                ("Sales", SUCCESS, "receipt", SUCCESS_BG, 0, 1),
+                ("Returned Items", "#7357a8", "undo-2", "#f3effa", 0, 2),
+                ("Expiration Alert", WARNING, "scroll-text", WARNING_BG, 1, 0),
+                ("Low Stock", DANGER, "package", DANGER_BG, 1, 1),
+                ("Revenue", PRIMARY, "chart-no-axes-combined", PRIMARY_SOFT, 1, 2),
             ]
         else:
             cards = [
-                ("Sales Today", SUCCESS, "$", SUCCESS_BG, 0, 0),
-                ("Prescriptions Today", INFO, "Rx", INFO_BG, 0, 1),
-                ("Returns Today", "#7357a8", "R", "#f3effa", 0, 2),
+                ("Sales Today", SUCCESS, "receipt", SUCCESS_BG, 0, 0),
+                ("Prescriptions Today", INFO, "clipboard-list", INFO_BG, 0, 1),
+                ("Returns Today", "#7357a8", "undo-2", "#f3effa", 0, 2),
             ]
 
-        for label, value_color, icon, icon_bg, row, column in cards:
+        for label, value_color, icon_name, icon_bg, row, column in cards:
             card, value_label = self.create_stat_card(
                 label=label,
                 value_color=value_color,
-                icon=icon,
+                icon_name=icon_name,
                 icon_bg=icon_bg,
             )
             self.cards_layout.addWidget(card, row, column)
@@ -274,11 +279,14 @@ class DashboardPage(QWidget):
         main_layout.addLayout(self.cards_layout)
 
         chart_panel = QFrame()
-        chart_panel.setStyleSheet(surface_card_style())
+        chart_panel.setObjectName("dashboardChartPanel")
+        chart_panel.setStyleSheet(
+            f"QFrame#dashboardChartPanel {{ background:{SURFACE}; border:1px solid {BORDER}; border-radius:8px; }}"
+        )
         chart_layout = QVBoxLayout(chart_panel)
         chart_layout.setContentsMargins(22, 18, 22, 18)
-        chart_title = QLabel(T("Daily net sales - last 30 days"))
-        chart_title.setStyleSheet(f"color:{TEXT};font-size:14px;font-weight:700;background:transparent")
+        chart_title = QLabel(T("Daily net sales - recent 30 sales days"))
+        chart_title.setStyleSheet(f"color:{TEXT}; font-size:14px; font-weight:700; background:transparent; border:none;")
         self.sales_chart = NetSalesChart()
         chart_layout.addWidget(chart_title)
         chart_layout.addWidget(self.sales_chart)
@@ -292,14 +300,14 @@ class DashboardPage(QWidget):
 
         recent_panel = self.create_list_panel(
             title=T("Low Stock Products"),
-            action_symbol="!",
+            action_symbol="scroll-text",
             list_widget=self.low_stock_list,
             warning=True,
         )
 
         expiry_panel = self.create_list_panel(
             title=T("Batches expiring within 30 days"),
-            action_symbol="!",
+            action_symbol="scroll-text",
             list_widget=self.expiry_list,
             warning=True,
         )
@@ -311,7 +319,7 @@ class DashboardPage(QWidget):
         self.recent_sales_list = QListWidget()
         recent_sales_panel = self.create_list_panel(
             title=T("Recent transactions"),
-            action_symbol="5",
+            action_symbol="receipt",
             list_widget=self.recent_sales_list,
         )
         recent_sales_panel.setMinimumHeight(220)
@@ -324,19 +332,20 @@ class DashboardPage(QWidget):
         self.setLayout(root_layout)
         self.setStyleSheet("""
             QWidget#dashboardPage {
-                background-color: #f4f7f5;
+                background-color: white;
             }
         """)
 
-    def create_stat_card(self, label, value_color, icon, icon_bg):
+    def create_stat_card(self, label, value_color, icon_name, icon_bg):
         card = QFrame()
+        card.setObjectName("dashboardStatCard")
         card.setMinimumHeight(108)
         card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         card.setStyleSheet("""
-            QFrame {
+            QFrame#dashboardStatCard {
                 background-color: white;
                 border: 1px solid #dfe8e3;
-                border-radius: 10px;
+                border-radius: 8px;
             }
         """)
 
@@ -387,18 +396,7 @@ class DashboardPage(QWidget):
             }}
         """)
 
-        pixmap = QPixmap(str(icon))
-        if not pixmap.isNull():
-            icon_label.setPixmap(
-                pixmap.scaled(
-                    22,
-                    22,
-                    Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation
-                )
-            )
-        else:
-            icon_label.setText(str(icon))
+        icon_label.setPixmap(lucide_icon(icon_name, value_color).pixmap(24, 24))
 
         layout.addLayout(text_layout)
         layout.addStretch()
@@ -409,13 +407,14 @@ class DashboardPage(QWidget):
 
     def create_list_panel(self, title, action_symbol, list_widget, warning=False):
         panel = QFrame()
+        panel.setObjectName("dashboardListPanel")
         panel.setMinimumHeight(342)
         panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         panel.setStyleSheet("""
-            QFrame {
+            QFrame#dashboardListPanel {
                 background-color: white;
                 border: 1px solid #dfe8e3;
-                border-radius: 10px;
+                border-radius: 8px;
             }
         """)
 
@@ -436,8 +435,8 @@ class DashboardPage(QWidget):
             }}
         """)
 
-        action = QLabel(action_symbol)
-        action.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        action = QLabel()
+        action.setAlignment(Qt.AlignmentFlag.AlignCenter)
         action.setFixedSize(28, 28)
         action.setStyleSheet(f"""
             QLabel {{
@@ -445,10 +444,10 @@ class DashboardPage(QWidget):
                 color: {"#b97818" if warning else PRIMARY};
                 border: 1px solid #f3e2c7;
                 border-radius: 10px;
-                font-size: 11px;
-                font-weight: 700;
+                padding: 5px;
             }}
         """)
+        action.setPixmap(lucide_icon(action_symbol, "#b97818" if warning else PRIMARY).pixmap(16, 16))
 
         header.addWidget(title_label)
         header.addStretch()
@@ -515,7 +514,7 @@ class DashboardPage(QWidget):
     def refresh_data(self):
         if self.current_role == "pharmacist":
             self._refresh_pharmacist_stats()
-            trend = get_dashboard_sales_trend(days=30) if get_dashboard_sales_trend else []
+            trend = get_dashboard_recent_sales_days(days=30)
             self.sales_chart.set_points(trend)
             self.refresh_low_stock_products()
             self.refresh_expiring_soon()
@@ -524,21 +523,19 @@ class DashboardPage(QWidget):
 
         medicines, sales, returned_items, expired, low_stock, revenue = get_dashboard_stats()
 
-        self.card_values["Medicines"].setText(str(medicines))
-        self.card_values["Sales"].setText(str(sales))
-        self.card_values["Returned Items"].setText(str(returned_items))
-        self.card_values["Expiration Alert"].setText(str(expired))
-        self.card_values["Low Stock"].setText(str(low_stock))
+        self.card_values["Medicines"].setText(f"{medicines:,}")
+        self.card_values["Sales"].setText(f"{sales:,}")
+        self.card_values["Returned Items"].setText(f"{returned_items:,}")
+        self.card_values["Expiration Alert"].setText(f"{expired:,}")
+        self.card_values["Low Stock"].setText(f"{low_stock:,}")
         amount = f"{revenue:,.2f}".rstrip("0").rstrip(".")
         self.card_values["Revenue"].setText(f"{amount} Ft")
         self.card_values["Revenue"].setToolTip(T("All-time sales minus refunds"))
 
-        trend = []
-        if get_dashboard_sales_trend is not None:
-            try:
-                trend = get_dashboard_sales_trend(days=30)
-            except Exception:
-                trend = []
+        try:
+            trend = get_dashboard_recent_sales_days(days=30)
+        except Exception:
+            trend = []
         self.sales_chart.set_points(trend)
 
         self.refresh_low_stock_products()

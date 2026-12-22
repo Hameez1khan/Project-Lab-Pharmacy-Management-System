@@ -187,6 +187,8 @@ No matching records.|Nincs találat.|لا توجد سجلات مطابقة.
 No activity in this period|Nincs forgalom ebben az időszakban|لا يوجد نشاط في هذه الفترة
 No sales activity in the last 30 days|Nem volt értékesítés az elmúlt 30 napban|لا توجد مبيعات خلال آخر 30 يومًا
 Daily net sales - last 30 days|Napi nettó értékesítés – elmúlt 30 nap|صافي المبيعات اليومية - آخر 30 يومًا
+No recorded sales|Nincsenek rögzített eladások|لا توجد مبيعات مسجلة
+Daily net sales - recent 30 sales days|Napi nettó értékesítés – legutóbbi 30 értékesítési nap|صافي المبيعات اليومية - أحدث 30 يوم مبيعات
 Day|Nap|اليوم
 Month|Hónap|الشهر
 Net|Nettó|الصافي

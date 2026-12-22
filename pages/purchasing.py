@@ -30,6 +30,20 @@ from ui_theme import (
 )
 
 
+def fit_table_control(table, row, widget):
+    # Local rules override the application-wide minimum height and input padding.
+    widget.setStyleSheet(widget.styleSheet() + """
+        QLineEdit, QComboBox, QDateEdit, QSpinBox, QDoubleSpinBox, QPushButton {
+            min-height:0px; max-height:36px; padding:0px 6px;
+        }
+    """)
+    widget.setFixedHeight(38)
+    table.setRowHeight(row, 52)
+    if isinstance(widget, QPushButton):
+        table.setColumnWidth(table.columnCount() - 1, 100)
+        widget.setMinimumWidth(90)
+
+
 def details_dialog_style():
     return f"""
         QDialog {{ background: {CANVAS}; color: {TEXT}; }}
@@ -318,6 +332,7 @@ class PurchaseOrderDialog(QDialog):
             T("Line total"), T("Actions"),
         ])
         self.table.verticalHeader().hide()
+        self.table.verticalHeader().setDefaultSectionSize(48)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
         layout.addWidget(self.table, 1)
@@ -383,6 +398,7 @@ class PurchaseOrderDialog(QDialog):
         refresh()
         for column, widget in enumerate((product, quantity, cost, total, remove)):
             self.table.setCellWidget(row, column, widget)
+            fit_table_control(self.table, row, widget)
 
     def remove_row(self, button):
         for row in range(self.table.rowCount()):
@@ -458,7 +474,10 @@ class ReceiveOrderDialog(QDialog):
             quantity.valueChanged.connect(refresh)
             cost.valueChanged.connect(refresh)
             for column, widget in enumerate((quantity, batch, expiry, cost, total), start=2):
+                if hasattr(widget, "setFixedHeight"):
+                    widget.setFixedHeight(34)
                 self.table.setCellWidget(row, column, widget)
+                fit_table_control(self.table, row, widget)
         layout.addWidget(self.table, 1)
         self.notes = QTextEdit()
         self.notes.setPlaceholderText(T("Optional delivery notes"))
@@ -627,6 +646,7 @@ class PurchasingPage(QWidget):
             "Outstanding PO", "Reorder point", "Suggested", "Order quantity", "Calculation",
         )])
         self.reorder_table.verticalHeader().hide()
+        self.reorder_table.verticalHeader().setDefaultSectionSize(46)
         self.reorder_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.reorder_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.reorder_table.horizontalHeader().setSectionResizeMode(9, QHeaderView.ResizeMode.Stretch)
@@ -943,9 +963,11 @@ class PurchasingPage(QWidget):
             for column, value in enumerate(values, start=1):
                 self.reorder_table.setItem(row_index, column, QTableWidgetItem(str(value)))
             quantity = QSpinBox()
+            quantity.setFixedHeight(34)
             quantity.setRange(0, 1_000_000)
             quantity.setValue(int(row["suggested_quantity"]))
             self.reorder_table.setCellWidget(row_index, 8, quantity)
+            fit_table_control(self.reorder_table, row_index, quantity)
             explanation = TF(
                 "{sold} sold / {period} days = {daily} per day; lead time {lead} days + safety {safety} days; reorder point {point}; target {target}; usable {usable}; outstanding {outstanding}; suggested {suggested}.",
                 sold=row["units_sold"], period=row["period_days"],
@@ -955,7 +977,36 @@ class PurchasingPage(QWidget):
                 usable=row["usable_stock"], outstanding=row["outstanding_order"],
                 suggested=row["suggested_quantity"],
             )
-            self.reorder_table.setItem(row_index, 9, QTableWidgetItem(explanation))
+            calculation = QPushButton(T("Calculation"))
+            calculation.setStyleSheet(soft_button_style())
+            calculation.setToolTip(explanation)
+            calculation.clicked.connect(
+                lambda checked=False, product=row["product"], text=explanation:
+                self.show_reorder_calculation(product, text)
+            )
+            self.reorder_table.setCellWidget(row_index, 9, calculation)
+            fit_table_control(self.reorder_table, row_index, calculation)
+
+    def show_reorder_calculation(self, product, explanation):
+        dialog = QDialog(self)
+        dialog.setWindowTitle(T("Calculation"))
+        dialog.resize(600, 380)
+        dialog.setStyleSheet(details_dialog_style())
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(24, 24, 24, 24)
+        title = QLabel(product)
+        title.setWordWrap(True)
+        title.setStyleSheet(page_title_style())
+        layout.addWidget(title)
+        details = QTextEdit()
+        details.setReadOnly(True)
+        details.setPlainText(explanation.replace("; ", "\n\n"))
+        layout.addWidget(details, 1)
+        close = QPushButton(T("Close"))
+        close.setStyleSheet(soft_button_style())
+        close.clicked.connect(dialog.accept)
+        layout.addWidget(close, alignment=Qt.AlignmentFlag.AlignRight)
+        dialog.exec()
 
     def convert_recommendations(self):
         supplier_id = self.reorder_supplier.currentData()
@@ -1014,6 +1065,9 @@ class PurchasingPage(QWidget):
         remove = QPushButton(T("Remove"))
         remove.setStyleSheet(danger_button_style())
         remove.clicked.connect(lambda _=False, button=remove: self.remove_item_row(button))
+        for widget in (product, batch, expiry, quantity, cost, total, remove):
+            if hasattr(widget, "setFixedHeight"):
+                widget.setFixedHeight(34)
         refresh_total = lambda _=0: total.setText(
             format_money(quantity.value() * cost.value())
         )
@@ -1031,6 +1085,7 @@ class PurchasingPage(QWidget):
         refresh_total()
         for column, widget in enumerate((product, batch, expiry, quantity, cost, total, remove)):
             self.items_table.setCellWidget(row, column, widget)
+            fit_table_control(self.items_table, row, widget)
 
     def remove_item_row(self, button):
         for row in range(self.items_table.rowCount()):

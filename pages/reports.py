@@ -1,4 +1,4 @@
-from PyQt6.QtCore import QDate, QThread, Qt, pyqtSignal
+from PyQt6.QtCore import QDate, QThread, QSize, Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QAbstractItemView, QComboBox, QDateEdit, QFileDialog, QFrame, QGridLayout,
     QHeaderView, QHBoxLayout, QLabel, QMessageBox, QPushButton, QStackedWidget,
@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (
 from database.inventory_audit import operator
 from database.reporting import report_data
 from i18n import T, TF, format_money, format_number
+from ui_icons import icon as lucide_icon
 from ui_theme import (
     BLUE, BORDER, CANVAS, PRIMARY, SURFACE, SURFACE_SOFT, TEXT, TEXT_MUTED,
     page_title_style, page_subtitle_style, primary_button_style, soft_button_style,
@@ -68,7 +69,7 @@ class ReportsPage(QWidget):
             toolbar.addWidget(field)
             self.dates.append(field)
         toolbar.addStretch()
-        self.export_btn = self.button("Export report", "SP_DialogSaveButton", self.save_report)
+        self.export_btn = self.button("Export report", "download", self.save_report)
         toolbar.addWidget(self.export_btn)
 
         self.metrics = []
@@ -135,10 +136,10 @@ class ReportsPage(QWidget):
             footer = QHBoxLayout()
             footer.addWidget(QLabel(T("Pharmacy data")))
             footer.addStretch()
-            footer.addWidget(self.button("Backup database", "SP_DialogSaveButton", self.backup_database))
-            footer.addWidget(self.button("Restore database", "SP_DialogOpenButton", self.restore_database))
-            footer.addWidget(self.button("Export data", "SP_DialogSaveButton", self.save_data))
-            footer.addWidget(self.button("Merge data", "SP_DialogOpenButton", self.merge))
+            footer.addWidget(self.button("Backup database", "save", self.backup_database))
+            footer.addWidget(self.button("Restore database", "undo-2", self.restore_database))
+            footer.addWidget(self.button("Export data", "download", self.save_data))
+            footer.addWidget(self.button("Merge data", "package", self.merge))
             layout.addLayout(footer)
 
         self.setStyleSheet(f"""
@@ -153,9 +154,10 @@ class ReportsPage(QWidget):
         for field in self.dates:
             field.dateChanged.connect(self.refresh)
 
-    def button(self, text, icon, slot):
+    def button(self, text, icon_name, slot):
         b = QPushButton(T(text))
-        b.setIcon(self.style().standardIcon(getattr(QStyle.StandardPixmap, icon)))
+        b.setIcon(lucide_icon(icon_name, "#ffffff" if text == "Export report" else "#145b53"))
+        b.setIconSize(QSize(18, 18))
         b.setStyleSheet(primary_button_style(PRIMARY, "#0f654f")
                        if text == "Export report" else soft_button_style())
         b.setMinimumHeight(34)

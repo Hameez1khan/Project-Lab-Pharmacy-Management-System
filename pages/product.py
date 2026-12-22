@@ -238,7 +238,7 @@ class ProductPage(QWidget):
                 border-radius: 12px;
                 padding: 0 16px;
                 color: #18251f;
-                font-size: 14px;
+                font-size: 12px;
             }
 
             QLineEdit:focus {
@@ -373,6 +373,15 @@ class ProductPage(QWidget):
         container.setLayout(layout)
         self.table_layout.addWidget(container)
 
+    def configure_product_columns(self, layout, include_actions):
+        """Use identical column tracks for the header and every product row."""
+        widths = [175, 82, 112, 102, 102, 62, 105, 52, 88]
+        if include_actions:
+            widths.append(145)
+        for index, width in enumerate(widths):
+            layout.setColumnMinimumWidth(index, width)
+            layout.setColumnStretch(index, 0)
+
     def make_header_row(self):
         row = QWidget()
         row.setFixedHeight(52)
@@ -380,7 +389,7 @@ class ProductPage(QWidget):
 
         layout = QGridLayout()
         layout.setContentsMargins(24, 0, 24, 0)
-        layout.setHorizontalSpacing(18)
+        layout.setHorizontalSpacing(4)
 
         labels = [
             "NAME", "FORM", "BARCODE", "PURCHASE COST", "SELLING PRICE",
@@ -393,6 +402,7 @@ class ProductPage(QWidget):
             labels.append("ACTIONS")
             stretches.append(2)
 
+        self.configure_product_columns(layout, self.is_admin)
         for index, text in enumerate(labels):
             label = QLabel(T(text))
             label.setStyleSheet("""
@@ -408,9 +418,8 @@ class ProductPage(QWidget):
             if text in {"CATEGORY", "RX", "AVAILABLE"}:
                 alignment = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
             if text == "ACTIONS":
-                alignment = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+                alignment = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
             layout.addWidget(label, 0, index, alignment=alignment)
-            layout.setColumnStretch(index, stretches[index])
 
         row.setLayout(layout)
         return row
@@ -418,7 +427,8 @@ class ProductPage(QWidget):
     def make_product_row(self, row_data):
         row = QFrame()
         row.setObjectName("productRow")
-        row.setFixedHeight(82)
+        row.setMinimumHeight(82)
+        row.setMaximumHeight(104)
         row.setStyleSheet("""
             QFrame#productRow {
                 border-top: 1px solid #edf2ef;
@@ -429,12 +439,14 @@ class ProductPage(QWidget):
 
         layout = QGridLayout()
         layout.setContentsMargins(24, 0, 24, 0)
-        layout.setHorizontalSpacing(18)
+        layout.setHorizontalSpacing(4)
         layout.setVerticalSpacing(0)
 
         widgets = []
 
         name = QLabel(row_data["name"])
+        name.setWordWrap(True)
+        name.setMinimumWidth(0)
         name.setStyleSheet("""
             QLabel {
                 color: #18251f;
@@ -449,7 +461,7 @@ class ProductPage(QWidget):
         dosage_form.setStyleSheet("""
             QLabel {
                 color: #334155;
-                font-size: 13px;
+                font-size: 11px;
                 background: transparent;
                 border: none;
             }
@@ -459,7 +471,7 @@ class ProductPage(QWidget):
         barcode.setStyleSheet("""
             QLabel {
                 color: #1e3a8a;
-                font-size: 13px;
+                font-size: 11px;
                 font-weight: 600;
                 background: transparent;
                 border: none;
@@ -472,7 +484,7 @@ class ProductPage(QWidget):
         purchase_cost.setStyleSheet("""
             QLabel {
                 color: #334155;
-                font-size: 13px;
+                font-size: 11px;
                 font-weight: 700;
                 background: transparent;
                 border: none;
@@ -485,7 +497,7 @@ class ProductPage(QWidget):
         selling_price.setStyleSheet("""
             QLabel {
                 color: #147a61;
-                font-size: 13px;
+                font-size: 11px;
                 font-weight: 700;
                 background: transparent;
                 border: none;
@@ -496,7 +508,7 @@ class ProductPage(QWidget):
         min_stock.setStyleSheet("""
             QLabel {
                 color: #334155;
-                font-size: 13px;
+                font-size: 11px;
                 font-weight: 500;
                 background: transparent;
                 border: none;
@@ -513,7 +525,7 @@ class ProductPage(QWidget):
                 color: #147a61;
                 border-radius: 14px;
                 padding: 6px 12px;
-                font-size: 11px;
+                font-size: 10px;
                 font-weight: 700;
                 border: none;
             }
@@ -529,7 +541,7 @@ class ProductPage(QWidget):
                 color: {'#c84b4b' if row_data['prescription_required'] else '#16a34a'};
                 border-radius: 14px;
                 padding: 6px 12px;
-                font-size: 11px;
+                font-size: 10px;
                 font-weight: 700;
                 border: none;
             }}
@@ -547,7 +559,7 @@ class ProductPage(QWidget):
                 color: {available_color};
                 border-radius: 14px;
                 padding: 6px 12px;
-                font-size: 12px;
+                font-size: 10px;
                 font-weight: 700;
                 border: none;
             }}
@@ -566,15 +578,15 @@ class ProductPage(QWidget):
             actions.setStyleSheet("background: transparent; border: none;")
             actions_layout = QHBoxLayout()
             actions_layout.setContentsMargins(0, 0, 0, 0)
-            actions_layout.setSpacing(8)
+            actions_layout.setSpacing(4)
 
             edit_btn = QPushButton(T("Edit"))
-            edit_btn.setFixedSize(56, 30)
+            edit_btn.setFixedSize(60, 32)
             edit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             edit_btn.clicked.connect(lambda: self.open_edit_dialog(row_data))
 
             delete_btn = QPushButton(T("Delete"))
-            delete_btn.setFixedSize(64, 30)
+            delete_btn.setFixedSize(70, 32)
             delete_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             delete_btn.clicked.connect(lambda: self.delete_product(row_data))
 
@@ -583,10 +595,10 @@ class ProductPage(QWidget):
                     background-color: #f8fafc;
                     border: 1px solid #dbe4ee;
                     border-radius: 10px;
-                    font-size: 12px;
+                    font-size: 11px;
                     font-weight: 700;
                     color: #18251f;
-                    padding: 0 12px;
+                    padding: 0 8px;
                 }
 
                 QPushButton:hover {
@@ -598,10 +610,10 @@ class ProductPage(QWidget):
                     background-color: #fff7f7;
                     border: 1px solid #f3caca;
                     border-radius: 10px;
-                    font-size: 12px;
+                    font-size: 11px;
                     font-weight: 700;
                     color: #c84b4b;
-                    padding: 0 12px;
+                    padding: 0 8px;
                 }
 
                 QPushButton:hover {
@@ -609,7 +621,6 @@ class ProductPage(QWidget):
                 }
             """)
 
-            actions_layout.addStretch()
             actions_layout.addWidget(edit_btn)
             actions_layout.addWidget(delete_btn)
             actions.setLayout(actions_layout)
@@ -652,14 +663,14 @@ class ProductPage(QWidget):
         if self.is_admin:
             widgets.append(actions)
 
+        self.configure_product_columns(layout, self.is_admin)
         for index, widget in enumerate(widgets):
             alignment = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
             if index in {6, 7, 8}:
                 alignment = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
             if self.is_admin and index == len(widgets) - 1:
-                alignment = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+                alignment = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter
             layout.addWidget(widget, 0, index, alignment=alignment)
-            layout.setColumnStretch(index, stretches[index])
 
         row.setLayout(layout)
         return row

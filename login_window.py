@@ -1,7 +1,8 @@
 from pathlib import Path
 import sys
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QSize, Qt
+from ui_icons import icon
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
@@ -12,6 +13,7 @@ from PyQt6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QSizePolicy,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -86,10 +88,13 @@ class LoginWindow(QWidget):
 
         brand_row = QHBoxLayout()
         brand_row.setSpacing(10)
-        mark = QLabel("+")
+        mark = QToolButton()
         mark.setFixedSize(32, 32)
-        mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        mark.setStyleSheet(f"background:{PRIMARY}; color:white; border-radius:8px; font-size:22px; font-weight:800;")
+        mark.setIcon(icon("plus-bold", "#ffffff"))
+        mark.setIconSize(QSize(18, 18))
+        mark.setStyleSheet(
+            f"QToolButton {{ background:{PRIMARY}; border:none; border-radius:8px; padding:0; margin:0; }}"
+        )
         name = QLabel("Khalis Dawa")
         name.setStyleSheet("font-size:17px; font-weight:700;")
         brand_row.addWidget(mark)
@@ -117,8 +122,10 @@ class LoginWindow(QWidget):
         layout.addSpacing(24)
 
         assurance = QFrame()
+        assurance.setObjectName("assurancePanel")
         assurance.setStyleSheet(
-            "QFrame { background:#164c3e; border:1px solid #2a6453; border-radius:10px; }"
+            "QFrame#assurancePanel { background:#164c3e; border:1px solid #2a6453; border-radius:10px; }"
+            "QLabel { background:transparent; border:none; }"
         )
         assurance_layout = QHBoxLayout(assurance)
         assurance_layout.setContentsMargins(18, 16, 18, 16)
@@ -159,15 +166,22 @@ class LoginWindow(QWidget):
         outer.setSpacing(0)
 
         language_row = QHBoxLayout()
+        language_row.setSpacing(12)
         language_row.addStretch()
         self.language_label = QLabel()
         self.language_label.setStyleSheet(f"color:{TEXT_MUTED}; font-size:12px;")
         self.language_combo = QComboBox()
         self.language_combo.addItems(list(LANGUAGES))
         self.language_combo.setCurrentText(language_name())
-        self.language_combo.setFixedSize(150, 38)
+        self.language_combo.setFixedSize(154, 40)
         self.language_combo.setAccessibleName("Language")
-        self.language_combo.setStyleSheet(input_style())
+        arrow_path = (BASE_DIR / "assets" / "lucide" / "chevron-down.svg").as_posix()
+        self.language_combo.setStyleSheet(
+            input_style()
+            + f" QComboBox {{ padding-right:30px; }}"
+            + f" QComboBox::drop-down {{ width:28px; border:0; }}"
+            + f" QComboBox::down-arrow {{ image: url({arrow_path}); width:16px; height:16px; }}"
+        )
         self.language_combo.currentTextChanged.connect(self.change_language)
         language_row.addWidget(self.language_label)
         language_row.addWidget(self.language_combo)
@@ -233,8 +247,8 @@ class LoginWindow(QWidget):
             QFrame#passwordShell:focus-within {{ border:2px solid {PRIMARY}; }}
         """)
         password_layout = QHBoxLayout(password_shell)
-        password_layout.setContentsMargins(12, 0, 6, 0)
-        password_layout.setSpacing(6)
+        password_layout.setContentsMargins(12, 0, 4, 0)
+        password_layout.setSpacing(0)
         self.password_input = QLineEdit()
         self.password_input.setEchoMode(QLineEdit.EchoMode.Password)
         self.password_input.setStyleSheet(
@@ -243,10 +257,10 @@ class LoginWindow(QWidget):
         self.password_input.setAccessibleName("Password")
         self.password_input.returnPressed.connect(self.login)
         self.password_toggle = QPushButton()
-        self.password_toggle.setFixedSize(34, 34)
+        self.password_toggle.setFixedSize(38, 38)
         self.password_toggle.setCursor(Qt.CursorShape.PointingHandCursor)
         self.password_toggle.setStyleSheet(
-            f"QPushButton {{ background:transparent; border:none; border-radius:5px; padding:6px; }} "
+            f"QPushButton {{ background:transparent; border:none; border-radius:5px; padding:0; }} "
             f"QPushButton:hover {{ background:{PRIMARY_SOFT}; }}"
         )
         self.password_toggle.clicked.connect(self.toggle_password)
@@ -343,7 +357,7 @@ class LoginWindow(QWidget):
     def _update_password_icon(self):
         icon_path = HIDE_PASSWORD_ICON if self.password_visible else SHOW_PASSWORD_ICON
         if icon_path.exists():
-            self.password_toggle.setIcon(QIcon(str(icon_path)))
+            self.password_toggle.setIcon(icon("eye-off" if self.password_visible else "eye"))
             self.password_toggle.setIconSize(self.password_toggle.size() * 0.48)
         self.password_toggle.setToolTip(T("Hide password") if self.password_visible else T("Show password"))
 
